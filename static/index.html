@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f7f1">
+  <title>놀자GO! | 오늘의 레크리에이션</title>
+  <meta name="description" content="비밀 미션과 익명 쪽지로 서로를 알아가는 모임 게임">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="logo" data-nav="home" href="/" aria-label="놀자고 홈">
+        <span class="logo-icon" aria-hidden="true">✷</span><span>놀자<span class="logo-go">GO!</span></span>
+      </a>
+      <nav class="top-nav" aria-label="주 메뉴">
+        <a class="nav-guide" href="#game-modes">게임 안내</a>
+        <a class="button button-dark nav-join" data-nav="join" href="#join-form">코드로 입장</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="landing" class="shell landing">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="hero-kicker"><span aria-hidden="true">✷</span> 모임을 여는 레크리에이션 게임</p>
+        <h1 id="hero-title">함께라서,<br>더 <em>재밌는</em> 오늘!</h1>
+        <p class="hero-description">비밀 미션과 익명 쪽지로<br class="mobile-break"> 어색함을 풀고 서로를 알아가요.</p>
+        <div class="hero-actions">
+          <button class="button button-demo" type="button" id="demo-open" aria-haspopup="dialog" aria-controls="demo-dialog"><span aria-hidden="true">✦</span> 혼자 체험하기</button>
+          <a class="button button-dark" data-nav="create" href="#create-form"><span aria-hidden="true">+</span> 방 만들기</a>
+          <a class="button button-ghost" data-nav="join" href="#join-form">코드로 입장</a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="orbit orbit-one"></div>
+        <div class="orbit orbit-two"></div>
+        <span class="spark spark-one">✷</span>
+        <span class="spark spark-two">✦</span>
+        <span class="spark spark-three">✧</span>
+        <div class="art-mission">
+          <span class="art-mission-top">비밀 미션</span>
+          <span class="art-mission-star">✷</span>
+          <span class="art-mission-bottom"><i></i><i></i><i></i></span>
+        </div>
+        <div class="art-envelope">
+          <div class="art-letter"><i></i><i></i><i></i></div>
+          <div class="envelope-face"><span>♥</span></div>
+        </div>
+        <div class="art-reaction"><span>!</span></div>
+        <div class="art-label">받는 사람만 열어보세요</div>
+      </div>
+    </section>
+
+    <section class="setup" aria-labelledby="setup-title">
+      <div class="setup-heading">
+        <h2 id="setup-title">오늘의 게임을 시작해 볼까요?</h2>
+        <p>진행자는 방을 만들고, 참가자는 받은 코드로 입장하세요.</p>
+      </div>
+      <div class="setup-grid">
+        <article class="setup-card create-card">
+          <div class="setup-card-heading">
+            <span class="card-symbol create-symbol" aria-hidden="true">✷</span>
+            <div><h3>방 만들기</h3><p>게임을 고르고 참가자를 초대하세요.</p></div>
+          </div>
+          <form id="create-form" class="landing-form">
+            <div class="create-fields">
+              <label class="field">
+                <span>방 이름</span>
+                <input name="title" placeholder="예) 별빛 동아리 첫 모임" maxlength="40" required>
+              </label>
+              <label class="field">
+                <span>진행 시간</span>
+                <select name="duration">
+                  <option value="5">5분</option>
+                  <option value="10">10분</option>
+                  <option value="15">15분</option>
+                  <option value="20">20분</option>
+                  <option value="30" selected>30분</option>
+                  <option value="45">45분</option>
+                  <option value="60">60분</option>
+                  <option value="90">90분</option>
+                </select>
+              </label>
+            </div>
+            <label class="field host-nickname">
+              <span>방장 닉네임</span>
+              <input name="nickname" value="방장" maxlength="16" autocomplete="off" required>
+            </label>
+            <fieldset id="game-modes" class="mode-options">
+              <legend>게임 모드</legend>
+              <div class="mode-grid">
+                <label class="mode-option mode-manitto">
+                  <input type="radio" name="mode" value="manitto" checked>
+                  <span class="mode-content">
+                    <span class="mode-icon" aria-hidden="true">✷</span>
+                    <span class="mode-text"><strong>일일 마니또</strong><small>비밀 미션과 칭찬 쪽지</small></span>
+                    <span class="mode-indicator" aria-hidden="true"></span>
+                  </span>
+                </label>
+                <label class="mode-option mode-love">
+                  <input type="radio" name="mode" value="love">
+                  <span class="mode-content">
+                    <span class="mode-icon" aria-hidden="true">♥</span>
+                    <span class="mode-text"><strong>러브 헬퍼</strong><small>익명 쪽지와 서로의 선택</small></span>
+                    <span class="mode-indicator" aria-hidden="true"></span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+            <button class="button button-primary setup-submit" type="submit">방 만들기</button>
+          </form>
+        </article>
+
+        <article class="setup-card join-card">
+          <div class="setup-card-heading">
+            <span class="card-symbol join-symbol" aria-hidden="true">✉</span>
+            <div><h3>코드로 입장</h3><p>진행자에게 받은 코드를 입력하세요.</p></div>
+          </div>
+          <form id="join-form" class="landing-form">
+            <label class="field">
+              <span>입장 코드</span>
+              <input class="code-input" name="code" placeholder="예) A2B3C4" maxlength="6" minlength="6" pattern="[A-Za-z0-9]{6}" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
+            </label>
+            <label class="field">
+              <span>닉네임</span>
+              <input name="nickname" placeholder="예) 구름토끼" maxlength="16" autocomplete="off" required>
+            </label>
+            <button class="button button-dark setup-submit" type="submit">참가하기</button>
+          </form>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <main id="session" class="shell session" hidden>
+    <div id="session-root"></div>
+  </main>
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <span class="footer-brand">놀자GO!</span>
+      <p>가입 없이 참여하고, 방을 종료하면 행사 데이터가 지워져요.</p>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="demo-dialog" class="dialog demo-dialog" aria-labelledby="demo-dialog-title" aria-describedby="demo-dialog-description">
+    <form id="demo-form">
+      <h2 class="dialog-title" id="demo-dialog-title">혼자 체험하기</h2>
+      <p class="dialog-text" id="demo-dialog-description">가상 참가자와 바로 시작할 게임을 골라 보세요.</p>
+      <div class="demo-options">
+        <button class="button demo-option demo-option-manitto" type="submit" name="mode" value="manitto" autofocus>
+          <span class="mode-icon" aria-hidden="true">✷</span>
+          <span class="mode-text"><strong>일일 마니또</strong><small>비밀 미션과 칭찬 쪽지</small></span>
+        </button>
+        <button class="button demo-option demo-option-love" type="submit" name="mode" value="love">
+          <span class="mode-icon" aria-hidden="true">♥</span>
+          <span class="mode-text"><strong>러브 헬퍼</strong><small>익명 쪽지와 서로의 선택</small></span>
+        </button>
+      </div>
+      <div class="dialog-actions">
+        <button class="button button-ghost" id="demo-cancel" type="button">취소</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="dialog" class="dialog" aria-labelledby="dialog-title">
+    <form id="dialog-form" method="dialog">
+      <h2 class="dialog-title" id="dialog-title"></h2>
+      <p class="dialog-text"></p>
+      <div class="dialog-actions">
+        <button class="button button-ghost" type="button" data-dialog-cancel>취소</button>
+        <button class="button button-dark" type="submit">확인</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
