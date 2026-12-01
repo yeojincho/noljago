@@ -341,6 +341,14 @@ fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
 .field { display: grid; align-content: start; gap: 6px; min-width: 0; font-size: .92rem; font-weight: 800; }
 .field[hidden] { display: none; }
 .selection-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.recipient-options { min-width: 0; padding: 0; border: 0; }
+.recipient-options legend { margin-bottom: 6px; font-size: .92rem; font-weight: 800; }
+.recipient-choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+.recipient-choice { position: relative; min-width: 0; cursor: pointer; }
+.recipient-choice input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.recipient-choice span { display: flex; min-height: 46px; align-items: center; padding: 9px 12px; border: 1.5px solid #d1c8d3; border-radius: 9px; background: #fff; font-weight: 800; }
+.recipient-choice input:checked + span { border: 2px solid var(--ink); background: #ffe2f1; padding: 8.5px 11.5px; }
+.recipient-choice input:focus-visible + span { outline: 3px solid #6848c7; outline-offset: 2px; }
 .field :where(input:not([type=radio], [type=checkbox]), select, textarea) {
   width: 100%;
   min-width: 0;

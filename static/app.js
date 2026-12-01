@@ -437,11 +437,15 @@ function impressionPanel(game, active) {
   } else {
     const people = (room.participants ?? []).filter((person) => person.id !== room.me.id);
     const options = people.map((person) => {
-      return `<option value="${safe(person.id)}" ${valueOf("impression-recipient") === person.id ? "selected" : ""}>${safe(person.realName || person.nickname)}</option>`;
+      const id = `impression-recipient-${person.id}`;
+      return `<label class="recipient-choice" for="${safe(id)}">
+        <input id="${safe(id)}" type="radio" name="recipientId" data-draft="impression-recipient" value="${safe(person.id)}" ${valueOf("impression-recipient") === person.id ? "checked" : ""} required>
+        <span>${safe(person.realName || person.nickname)}</span>
+      </label>`;
     }).join("");
     contents = `<form class="stack" data-action="impression">
       <p class="field-hint">마음에 드는 한 사람에게만 보낼 수 있어요. 상대에게는 익명 별칭이 보여요.</p>
-      <label class="field" for="impression-recipient"><span>받는 사람</span><select name="recipientId" id="impression-recipient" data-draft="impression-recipient" required><option value="">참가자를 선택해 주세요</option>${options}</select></label>
+      <fieldset class="recipient-options"><legend>받는 사람</legend><div class="recipient-choice-grid">${options || emptyState("선택할 참가자가 없어요.")}</div></fieldset>
       ${field("impression-text", "첫인상 쪽지", "처음 만났을 때 기억에 남은 점을 전해 보세요.")}${submit("첫인상 쪽지 보내기")}
     </form>`;
   }
