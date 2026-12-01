@@ -23,8 +23,13 @@ iframe {display:block;border:0;width:100%}
 """)
 
 
+# Increment this when Game's API changes so Streamlit does not keep a
+# resource instance created from an older Game class after a code update.
+GAME_SERVICE_VERSION = 3
+
+
 @st.cache_resource
-def service():
+def service(version):
     return Game()
 
 
@@ -50,6 +55,6 @@ request = original_ui(
 if isinstance(request, dict) and isinstance(request.get("id"), str):
     # Streamlit 재실행 때 같은 클릭을 두 번 처리하지 않는다.
     if request["id"] != st.session_state.get("handled_request"):
-        st.session_state.ui_response = dispatch(service(), request, public_url())
+        st.session_state.ui_response = dispatch(service(GAME_SERVICE_VERSION), request, public_url())
         st.session_state.handled_request = request["id"]
         st.rerun()

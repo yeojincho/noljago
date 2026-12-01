@@ -7,7 +7,7 @@
   <title>놀자GO! | 오늘의 레크리에이션</title>
   <meta name="description" content="비밀 미션과 익명 쪽지로 서로를 알아가는 모임 게임">
   <link rel="stylesheet" href="./style.css">
-  <script defer src="./bridge.js"></script>
+  <script defer src="./bridge.js?v=4"></script>
 </head>
 <body>
   <header class="site-header">
@@ -89,6 +89,10 @@
               <span>방장 닉네임</span>
               <input name="nickname" value="방장" maxlength="16" autocomplete="off" required>
             </label>
+            <label class="field" data-love-real-name hidden>
+              <span>방장 실명</span>
+              <input name="realName" maxlength="32" autocomplete="name">
+            </label>
             <fieldset id="game-modes" class="mode-options">
               <legend>게임 모드</legend>
               <div class="mode-grid">
@@ -127,6 +131,10 @@
             <label class="field">
               <span>닉네임</span>
               <input name="nickname" placeholder="예) 구름토끼" maxlength="16" autocomplete="off" required>
+            </label>
+            <label class="field">
+              <span>실명</span>
+              <input name="realName" maxlength="32" autocomplete="name" required>
             </label>
             <button class="button button-dark setup-submit" type="submit">참가하기</button>
           </form>

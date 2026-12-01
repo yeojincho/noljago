@@ -133,11 +133,13 @@ class EventHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             path = urlsplit(self.path).path
-            if path not in {"/api/rooms", "/api/join", "/api/action", "/api/demo"}:
+            if path not in {"/api/rooms", "/api/room-info", "/api/join", "/api/action", "/api/demo"}:
                 raise GameError("페이지를 찾을 수 없어요.", 404)
             body = self.read_json()
             if path == "/api/rooms":
                 result = self.server.game.create(body)
+            elif path == "/api/room-info":
+                result = self.server.game.room_info(body)
             elif path == "/api/join":
                 result = self.server.game.join(body)
             elif path == "/api/demo":

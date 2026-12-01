@@ -25,6 +25,8 @@ def dispatch(game, request, base_url):
                 raise GameError("입력 내용을 다시 확인해 주세요.")
             if path == "/api/rooms":
                 result = game.create(body)
+            elif path == "/api/room-info":
+                result = game.room_info(body)
             elif path == "/api/join":
                 result = game.join(body)
             elif path == "/api/demo":
@@ -34,5 +36,10 @@ def dispatch(game, request, base_url):
             else:
                 raise GameError("페이지를 찾을 수 없어요.", 404)
         return {"id": request_id, "status": 200, "body": result}
-    except GameError as error:
-        return {"id": request_id, "status": error.status, "body": {"error": str(error)}}
+    except Exception as error:
+        # Streamlit may reload game.py while this module still holds the
+        # previous GameError class object. Handle that same exception class
+        # across module reloads without hiding unrelated programming errors.
+        if not isinstance(error, GameError) and error.__class__.__name__ != "GameError":
+            raise
+        return {"id": request_id, "status": getattr(error, "status", 400), "body": {"error": str(error)}}
