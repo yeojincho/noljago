@@ -202,7 +202,9 @@ function hostViewSwitch() {
 }
 
 function workspace(main, aside = "") {
-  const person = room.me?.nickname ?? "방장";
+  const person = room.me?.realName
+    ? `${room.me.realName} (${room.me.nickname})`
+    : room.me?.nickname ?? "방장";
   const hostLabel = room.role === "host" ? `<span>${isManagementView() ? "방 관리" : "방장으로 참여 중"}</span>` : "";
   const trial = room.demo ? badge("혼자 체험", "badge-demo") : "";
   const roomCode = room.demo ? "" : `<span>방 코드 <strong>${safe(room.code)}</strong></span>`;
@@ -390,10 +392,14 @@ function manittoIncomingQuestions(game, active) {
 }
 
 function manittoGuessPanel() {
+  const candidates = room.manitto?.guessCandidates ?? [];
+  const selected = candidates.find((person) => person.id === manittoGuess);
+  const choices = candidates.map((person) => `<button class="guess-choice${person.id === manittoGuess ? " is-selected" : ""}"
+    type="button" data-command="guess-player" data-player-id="${safe(person.id)}" aria-pressed="${person.id === manittoGuess}">${safe(person.nickname)}</button>`).join("");
   return panel("내 마니또 추리", "?", `<div class="stack">
-    <p class="field-hint">미션과 쪽지, 익명 질문과 답장을 떠올리며 나를 챙겨 준 사람을 추리해 보세요. 이 메모는 나에게만 보여요.</p>
-    ${field("manitto-guess", "내 추측", "마니또라고 생각하는 사람과 그 이유를 적어 보세요.", manittoGuess)}
-    ${manittoGuess ? `<p class="field-hint">추측을 저장했어요. 정체 공개 전까지 자유롭게 바꿀 수 있어요.</p>` : ""}
+    <p class="field-hint">미션과 쪽지, 익명 질문과 답장을 떠올리며 나를 챙겨 준 사람을 골라 보세요. 선택은 나에게만 보여요.</p>
+    <div class="guess-choices" role="group" aria-label="마니또 추측 선택지">${choices || emptyState("선택할 참가자가 없어요.")}</div>
+    ${selected ? `<p class="field-hint">내 추측: <strong>${safe(selected.nickname)}</strong> · 정체 공개 전까지 바꿀 수 있어요.</p>` : ""}
   </div>`);
 }
 
@@ -798,6 +804,12 @@ async function copyJoinLink() {
 
 function runCommand(command, button) {
   if (pendingAction) return;
+  if (command === "guess-player") {
+    manittoGuess = button.dataset.playerId ?? "";
+    saveRoomView();
+    renderSession();
+    return;
+  }
   if (command === "stage-prev" || command === "stage-next" || command === "stage-go") {
     const next = command === "stage-go" ? Number(button.dataset.stage) : playerStage + (command === "stage-next" ? 1 : -1);
     if (!canGoToStage(next)) return;

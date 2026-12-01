@@ -440,5 +440,19 @@ class 놀자게임검증(unittest.TestCase):
             self.state(player, status=401)
 
 
+    def test_manitto_guess_candidates_include_other_players_only(self):
+        room, guests = self.room("manitto", ["Cloud", "Star"], host_nickname="Host")
+        host = room["token"]
+        self.action(host, "start", missions=["Say something kind"])
+
+        state = self.state(host)
+        self.assertEqual(state["me"]["realName"], "Host 실명")
+        candidates = state["manitto"]["guessCandidates"]
+        self.assertEqual(
+            {candidate["nickname"] for candidate in candidates},
+            {"Cloud", "Star"},
+        )
+        self.assertNotIn(state["me"]["id"], {candidate["id"] for candidate in candidates})
+
 if __name__ == "__main__":
     unittest.main()

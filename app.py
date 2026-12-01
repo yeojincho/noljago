@@ -25,7 +25,7 @@ iframe {display:block;border:0;width:100%}
 
 # Increment this when Game's API changes so Streamlit does not keep a
 # resource instance created from an older Game class after a code update.
-GAME_SERVICE_VERSION = 4
+GAME_SERVICE_VERSION = 6
 
 
 @st.cache_resource

@@ -290,7 +290,10 @@ class Game:
                 "phase": room.phase,
                 "duration": room.duration,
                 "deadline": room.deadline,
-                "me": room.players[player].view(),
+                "me": {
+                    **room.players[player].view(),
+                    "realName": getattr(room.players[player], "real_name", "") or room.players[player].nickname,
+                },
                 "participants": [],
             }
             if room.demo_player is not None:
@@ -460,6 +463,11 @@ class Game:
                 "nickname": room.players[target].nickname,
                 "realName": getattr(room.players[target], "real_name", "") or room.players[target].nickname,
             },
+            "guessCandidates": [
+                {"id": member.id, "nickname": member.nickname}
+                for member in room.players.values()
+                if member.id != player
+            ],
             "mission": room.missions[player],
             "sentNote": room.notes.get(player),
             "receivedNote": room.notes.get(guardian),

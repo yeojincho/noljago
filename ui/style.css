@@ -703,6 +703,10 @@ fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
 
 .thread-tab[aria-selected=true], .thread-tab[aria-pressed=true] { background: var(--pink); }
 .thread-tab span, .message > span { display: block; color: #53445e; font-size: .875rem; font-weight: 750; }
+.guess-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 9px; }
+.guess-choice { min-height: 48px; padding: 10px 14px; border: 1.5px solid var(--ink); border-radius: 9px; background: #fff; font-weight: 850; }
+.guess-choice:hover, .guess-choice.is-selected { background: var(--lime); box-shadow: 2px 2px 0 var(--ink); }
+.guess-choice.is-selected { outline: 2px solid var(--ink); outline-offset: 1px; }
 .thread-conversation { padding: 13px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
 .message-list, .answer-list { padding: 0; margin: 0; list-style: none; }
 .message, .answer-item { padding: 10px 12px; border-radius: 8px; background: #f0e9ff; overflow-wrap: anywhere; }
