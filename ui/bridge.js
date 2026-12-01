@@ -54,7 +54,7 @@
       if (args.code) url.searchParams.set('code', args.code);
       history.replaceState(null, '', url);
       const script = document.createElement('script');
-      script.src = './app.js?v=8';
+      script.src = './app.js?v=9';
       document.head.appendChild(script);
     }
     resize();

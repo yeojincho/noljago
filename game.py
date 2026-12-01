@@ -550,7 +550,7 @@ class Game:
         if action not in ("reply", "select"):
             raise GameError("이 활동에서 이용할 수 없는 기능이에요.", 403)
         if action == "select":
-            if ("playerId" in body and body["playerId"] is None) or ("threadId" in body and body["threadId"] is None):
+            if ("playerId" in body and body["playerId"] in (None, "")) or ("threadId" in body and body["threadId"] is None):
                 room.selections.pop(player, None)
                 return
             target = body.get("playerId")

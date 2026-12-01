@@ -482,7 +482,8 @@ function selectionPanel(game, active) {
   return panel("최종 선택", "♡", `<form class="stack" data-action="select">
     <p class="field-hint">실명으로 대상을 선택해 주세요. 쪽지와 대화 화면에는 닉네임만 표시돼요. 서로 선택하면 두 사람에게만 정체를 알려 드려요.</p>
     <label class="field" for="love-selection"><span>더 이야기하고 싶은 상대</span><select id="love-selection" name="playerId" data-draft="love-selection"><option value="">선택하지 않기</option>${options}</select></label>
-    ${submit("최종 선택 저장")}${selected ? notice(`현재 선택 ${selected.realName}`) : ""}
+    <div class="selection-actions">${submit("최종 선택 저장")}${control("clear-selection", "선택하지 않기", "ghost")}</div>
+    ${selected ? notice(`현재 선택 ${selected.realName}`) : ""}
   </form>`);
 }
 
@@ -804,6 +805,10 @@ async function copyJoinLink() {
 
 function runCommand(command, button) {
   if (pendingAction) return;
+  if (command === "clear-selection") {
+    performAction("select", { playerId: null }, button, ["love-selection"]);
+    return;
+  }
   if (command === "guess-player") {
     manittoGuess = button.dataset.playerId ?? "";
     saveRoomView();

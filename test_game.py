@@ -454,5 +454,21 @@ class 놀자게임검증(unittest.TestCase):
         )
         self.assertNotIn(state["me"]["id"], {candidate["id"] for candidate in candidates})
 
+    def test_love_selection_can_be_cleared(self):
+        room, guests = self.room("love", ["Guest"])
+        host = room["token"]
+        guest_id = self.state(guests["Guest"])["me"]["id"]
+        self.action(host, "start")
+
+        self.action(host, "select", playerId=guest_id)
+        self.assertEqual(self.state(host)["love"]["selected"], guest_id)
+
+        self.action(host, "select", playerId="")
+        self.assertIsNone(self.state(host)["love"]["selected"])
+
+        self.action(host, "select", playerId=guest_id)
+        self.action(host, "select", playerId=None)
+        self.assertIsNone(self.state(host)["love"]["selected"])
+
 if __name__ == "__main__":
     unittest.main()
