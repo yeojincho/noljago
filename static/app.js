@@ -5,6 +5,7 @@ const session = document.querySelector("#session");
 const sessionRoot = document.querySelector("#session-root");
 const createForm = document.querySelector("#create-form");
 const joinForm = document.querySelector("#join-form");
+const createRealNameField = createForm.querySelector("[data-love-real-name]");
 const demoOpen = document.querySelector("#demo-open");
 const demoDialog = document.querySelector("#demo-dialog");
 const demoForm = document.querySelector("#demo-form");
@@ -16,11 +17,10 @@ const roomViewKey = "noljago-room-view";
 const modes = { manitto: "일일 마니또", love: "러브 헬퍼" };
 const phases = { lobby: "입장 중", active: "활동 중", closed: "활동 마감", revealed: "결과 공개" };
 const stages = {
-  manitto: ["미션·칭찬 쪽지", "익명 질문·답장", "정체 공개"],
+  manitto: ["미션", "칭찬 쪽지", "익명 질문·답장", "내 마니또 추리", "정체 공개"],
   love: ["쪽지", "익명 대화", "최종 선택"],
 };
 const maxMissionChoices = 20;
-const maxReplyRounds = 3;
 
 let token = savedToken();
 let room = null;
@@ -37,6 +37,7 @@ let missionChoices = null;
 let connectionIssue = false;
 let composing = false;
 let playerStage = 0;
+let manittoGuess = "";
 let managingRoom = false;
 let matchCelebrated = false;
 const drafts = new Map();
@@ -74,6 +75,7 @@ function restoreRoomView(state) {
     matchCelebrated = saved.celebrated === true;
     missionOpened = saved.missionOpened === true;
     activeThreadId = typeof saved.thread === "string" ? saved.thread : "";
+    manittoGuess = typeof saved.manittoGuess === "string" ? saved.manittoGuess : "";
   } else {
     saved = null;
   }
@@ -93,6 +95,7 @@ function saveRoomView() {
       celebrated: matchCelebrated,
       missionOpened,
       thread: activeThreadId,
+      manittoGuess,
     }));
   } catch {
     // 저장이 제한되면 새로고침할 때만 화면 위치가 초기화돼요.
@@ -132,9 +135,9 @@ function control(action, label, style = "primary", disabled = false) {
   return `<button class="button button-${style}" type="button" data-command="${action}" ${disabled ? "disabled" : ""}>${label}</button>`;
 }
 
-function field(key, label, placeholder) {
+function field(key, label, placeholder, initial = "") {
   return `<label class="field" for="${safe(key)}"><span>${label}</span>
-    <textarea id="${safe(key)}" name="text" data-draft="${safe(key)}" rows="3" maxlength="280" placeholder="${safe(placeholder)}" required>\n${safe(valueOf(key))}</textarea>
+    <textarea id="${safe(key)}" name="text" data-draft="${safe(key)}" rows="3" maxlength="280" placeholder="${safe(placeholder)}" required>\n${safe(valueOf(key, initial))}</textarea>
   </label>`;
 }
 
@@ -203,11 +206,13 @@ function workspace(main, aside = "") {
   const hostLabel = room.role === "host" ? `<span>${isManagementView() ? "방 관리" : "방장으로 참여 중"}</span>` : "";
   const trial = room.demo ? badge("혼자 체험", "badge-demo") : "";
   const roomCode = room.demo ? "" : `<span>방 코드 <strong>${safe(room.code)}</strong></span>`;
+  const manittoTarget = room.mode === "manitto" ? room.manitto?.target?.nickname : "";
+  const identity = manittoTarget ? `${person} → ${manittoTarget}` : person;
   return `<div class="workspace-top">
     <div class="workspace-heading">
       <div class="workspace-kicker">${badge(modes[room.mode], `badge-${room.mode}`)} ${badge(phases[room.phase], `badge-${room.phase}`)} ${trial}</div>
       <h1>${safe(room.title)}</h1>
-      <p class="workspace-meta"><span>${safe(person)}</span>${hostLabel}${roomCode}</p>
+      <p class="workspace-meta"><span>${safe(identity)}</span>${hostLabel}${roomCode}</p>
     </div>
     ${room.phase === "active" ? countdown() : ""}
   </div>
@@ -217,16 +222,15 @@ function workspace(main, aside = "") {
 }
 
 function canGoToStage(index) {
-  const sent = room.mode === "love" ? room.love?.sent : room.manitto?.sentNote;
-  return index >= 0 && index < stages[room.mode].length
-    && (index === 0 || room.phase !== "active" || Boolean(sent));
+  return index >= 0 && index < stages[room.mode].length;
 }
 
 function stageWorkspace(contents) {
   const labels = stages[room.mode];
-  const markers = labels.map((label, index) => `<li class="stage-item"${index === playerStage ? ' aria-current="step"' : ""}>
+  const markers = labels.map((label, index) => `<li><button class="stage-item${index < playerStage ? " stage-complete" : ""}" type="button"
+    data-command="stage-go" data-stage="${index}" aria-label="${index + 1}단계: ${label}"${index === playerStage ? ' aria-current="step"' : ""}>
     <span class="stage-number" aria-hidden="true">${index + 1}</span><span class="stage-label">${label}</span>
-  </li>`).join("");
+  </button></li>`).join("");
   const hasNext = playerStage < labels.length - 1;
   const nextDisabled = !canGoToStage(playerStage + 1);
   const previous = playerStage > 0 ? control("stage-prev", "이전", "ghost") : "";
@@ -234,7 +238,7 @@ function stageWorkspace(contents) {
   const hint = hasNext && nextDisabled ? `<p class="stage-action-hint">쪽지를 보내면 다음 화면으로 갈 수 있어요.</p>` : "";
   const actions = `<div class="stage-actions">${previous}${hint}${next}</div>`;
   return workspace(`<div class="stage-layout">
-    <nav class="stage-path" aria-label="게임 진행 단계"><ol class="stage-list">${markers}</ol></nav>
+    <nav class="stage-path" aria-label="게임 진행 단계"><ol class="stage-list${labels.length === 5 ? " stage-list-5" : ""}">${markers}</ol></nav>
     <section class="stage-body stack" aria-labelledby="stage-heading">
       <h2 class="stage-heading" id="stage-heading" tabindex="-1">${labels[playerStage]}</h2>
       ${contents}
@@ -382,6 +386,14 @@ function manittoIncomingQuestions(game, active) {
     questions ? `<ul class="answer-list">${questions}</ul>` : emptyState("아직 도착한 질문이 없어요."));
 }
 
+function manittoGuessPanel() {
+  return panel("내 마니또 추리", "?", `<div class="stack">
+    <p class="field-hint">미션과 쪽지, 익명 질문과 답장을 떠올리며 나를 챙겨 준 사람을 추리해 보세요. 이 메모는 나에게만 보여요.</p>
+    ${field("manitto-guess", "내 추측", "마니또라고 생각하는 사람과 그 이유를 적어 보세요.", manittoGuess)}
+    ${manittoGuess ? `<p class="field-hint">추측을 저장했어요. 정체 공개 전까지 자유롭게 바꿀 수 있어요.</p>` : ""}
+  </div>`);
+}
+
 function revealManitto(game) {
   if (!game.reveal) return "";
   const { sender, mission, note } = game.reveal;
@@ -396,8 +408,10 @@ function manittoView() {
   const game = room.manitto;
   if (!game) return workspace(panel("활동 준비 중", "◷", notice("게임 정보를 불러오고 있어요.")));
   const active = room.phase === "active";
-  if (playerStage === 0) return stageWorkspace(missionCard(game) + notePanel(game, active) + manittoReceivedNote(game));
-  if (playerStage === 1) return stageWorkspace(questionsPanel(game, active) + manittoIncomingQuestions(game, active));
+  if (playerStage === 0) return stageWorkspace(missionCard(game));
+  if (playerStage === 1) return stageWorkspace(notePanel(game, active) + manittoReceivedNote(game));
+  if (playerStage === 2) return stageWorkspace(questionsPanel(game, active) + manittoIncomingQuestions(game, active));
+  if (playerStage === 3) return stageWorkspace(manittoGuessPanel());
   const wait = room.demo ? "체험을 마감하면 나를 챙겨 준 마니또를 확인할 수 있어요."
     : "방장이 결과를 공개하면 나를 챙겨 준 마니또를 확인할 수 있어요.";
   return stageWorkspace(revealManitto(game) || panel("마니또 정체 공개", "★", notice(wait)));
@@ -413,7 +427,9 @@ function impressionPanel(game, active) {
     contents = emptyState("첫인상 쪽지 보내기가 마감됐어요.");
   } else {
     const people = (room.participants ?? []).filter((person) => person.id !== room.me.id);
-    const options = people.map((person) => `<option value="${safe(person.id)}" ${valueOf("impression-recipient") === person.id ? "selected" : ""}>${safe(person.nickname)}</option>`).join("");
+    const options = people.map((person) => {
+      return `<option value="${safe(person.id)}" ${valueOf("impression-recipient") === person.id ? "selected" : ""}>${safe(person.realName || person.nickname)}</option>`;
+    }).join("");
     contents = `<form class="stack" data-action="impression">
       <p class="field-hint">마음에 드는 한 사람에게만 보낼 수 있어요. 상대에게는 익명 별칭이 보여요.</p>
       <label class="field" for="impression-recipient"><span>받는 사람</span><select name="recipientId" id="impression-recipient" data-draft="impression-recipient" required><option value="">참가자를 선택해 주세요</option>${options}</select></label>
@@ -430,39 +446,34 @@ function conversationPanel(game, active) {
   const tabs = game.threads.map((thread) => `<button type="button" class="thread-tab ${thread.id === focused.id ? "is-selected" : ""}"
     data-thread="${safe(thread.id)}" aria-pressed="${thread.id === focused.id}">${safe(thread.label)}<span>${thread.role === "sender" ? "보낸 쪽지" : "받은 쪽지"}</span></button>`).join("");
   const messages = focused.messages.map((message, index) => `<li class="message ${message.mine ? "message-mine" : ""}">
-    <span>${message.mine ? "나" : safe(focused.label)}${index === 0 ? " · 첫인상 쪽지" : ""}</span><p>${safe(message.text)}</p>
+    <span>${message.mine ? "나" : safe(focused.messageLabel || focused.label)}${index === 0 ? " · 첫인상 쪽지" : ""}</span><p>${safe(message.text)}</p>
   </li>`).join("");
-  const rounds = Math.floor((focused.messages.length - 1) / 2);
   let reply = "";
   if (active && focused.canReply) {
     reply = `<form class="stack" data-action="reply" data-thread-id="${safe(focused.id)}">
       ${field(`reply-${focused.id}`, "보낼 답장", "상대에게 답장을 보내 보세요.")}${submit("답장 보내기", "dark")}
     </form>`;
-  } else if (active && rounds < maxReplyRounds) {
-    reply = notice("상대의 답장을 기다리고 있어요.");
-  } else if (active) {
-    reply = notice("세 번의 대화를 모두 주고받았어요.");
   }
   return panel("쪽지함과 익명 대화", "✉", `<div class="thread-layout stack">
     <div class="thread-tabs" aria-label="대화 목록">${tabs}</div>
     <div class="thread-conversation stack"><h3>${safe(focused.label)}</h3>
-      <div>${badge(`답장 왕복 ${rounds} / ${maxReplyRounds}`)}</div>
+      <div>${badge(`메시지 ${focused.messages.length}개`)}</div>
       <ul class="message-list">${messages}</ul>${reply}
     </div>
   </div>`);
 }
 
 function selectionPanel(game, active) {
-  const candidates = game.threads.filter((thread) => thread.eligible);
-  const selected = candidates.find((thread) => thread.id === game.selected);
-  if (!active) return panel("내 최종 선택", "♡", notice(selected ? `${selected.label} 님을 선택했어요.` : "최종 선택을 하지 않았어요."));
-  if (!candidates.length) return panel("최종 선택", "♡", emptyState("답장을 주고받은 상대가 생기면 선택할 수 있어요."));
+  const candidates = game.selectionCandidates ?? [];
+  const selected = candidates.find((person) => person.id === game.selected);
+  if (!active) return panel("내 최종 선택", "♡", notice(selected ? `${selected.realName} 님을 선택했어요.` : "최종 선택을 하지 않았어요."));
+  if (!candidates.length) return panel("최종 선택", "♡", emptyState("선택할 수 있는 상대가 없어요."));
   const choice = valueOf("love-selection", game.selected ?? "");
-  const options = candidates.map((thread) => `<option value="${safe(thread.id)}" ${choice === thread.id ? "selected" : ""}>${safe(thread.label)} · ${thread.role === "sender" ? "보낸 쪽지" : "받은 쪽지"}</option>`).join("");
+  const options = candidates.map((person) => `<option value="${safe(person.id)}" ${choice === person.id ? "selected" : ""}>${safe(person.realName)}</option>`).join("");
   return panel("최종 선택", "♡", `<form class="stack" data-action="select">
-    <p class="field-hint">대화를 더 이어가고 싶은 상대를 골라 주세요. 서로 선택하면 두 사람에게만 정체를 알려 드려요.</p>
-    <label class="field" for="love-selection"><span>더 이야기하고 싶은 상대</span><select id="love-selection" name="threadId" data-draft="love-selection"><option value="">선택하지 않기</option>${options}</select></label>
-    ${submit("최종 선택 저장")}${selected ? notice(`현재 선택 ${selected.label}`) : ""}
+    <p class="field-hint">실명으로 대상을 선택해 주세요. 쪽지와 대화 화면에는 닉네임만 표시돼요. 서로 선택하면 두 사람에게만 정체를 알려 드려요.</p>
+    <label class="field" for="love-selection"><span>더 이야기하고 싶은 상대</span><select id="love-selection" name="playerId" data-draft="love-selection"><option value="">선택하지 않기</option>${options}</select></label>
+    ${submit("최종 선택 저장")}${selected ? notice(`현재 선택 ${selected.realName}`) : ""}
   </form>`);
 }
 
@@ -479,8 +490,8 @@ function revealLove(game) {
       <span class="match-spark match-spark-one">✦</span><span class="match-spark match-spark-two">✧</span>
       <span class="match-spark match-spark-three">✦</span><span class="match-spark match-spark-four">✧</span>
     </div>
-    <p>서로 선택했어요!</p><strong class="reveal-name">${safe(game.match.nickname)}</strong>
-    <p>두 사람의 화면에서 서로의 닉네임을 볼 수 있어요.</p>
+    <p>서로 선택했어요!</p><strong class="reveal-name">${safe(game.match.realName)} (${safe(game.match.nickname)})</strong>
+    <p>두 사람의 최종 선택이 서로 일치했어요.</p>
   </div>`, "reveal-card match-card");
 }
 
@@ -601,6 +612,7 @@ function returnToLanding(message) {
   connectionIssue = false;
   composing = false;
   playerStage = 0;
+  manittoGuess = "";
   managingRoom = false;
   matchCelebrated = false;
   try {
@@ -783,8 +795,8 @@ async function copyJoinLink() {
 
 function runCommand(command, button) {
   if (pendingAction) return;
-  if (command === "stage-prev" || command === "stage-next") {
-    const next = playerStage + (command === "stage-next" ? 1 : -1);
+  if (command === "stage-prev" || command === "stage-next" || command === "stage-go") {
+    const next = command === "stage-go" ? Number(button.dataset.stage) : playerStage + (command === "stage-next" ? 1 : -1);
     if (!canGoToStage(next)) return;
     playerStage = next;
     renderSession();
@@ -847,6 +859,21 @@ function normalizeCode(value) {
   return String(value ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
 }
 
+function setRealNameField(field, required) {
+  field.hidden = !required;
+  field.querySelector("input").required = required;
+}
+
+function updateCreateRealNameField() {
+  setRealNameField(createRealNameField, createForm.elements.mode.value === "love");
+}
+
+createForm.querySelectorAll('[name="mode"]').forEach((input) => input.addEventListener("change", updateCreateRealNameField));
+createForm.addEventListener("input", (event) => {
+  if (event.target.name === "mode") updateCreateRealNameField();
+});
+updateCreateRealNameField();
+
 createForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const data = new FormData(createForm);
@@ -855,13 +882,19 @@ createForm.addEventListener("submit", (event) => {
     nickname: data.get("nickname"),
     mode: data.get("mode"),
     duration: Number(data.get("duration")),
+    realName: data.get("realName"),
   }, createForm);
 });
 
 joinForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const data = new FormData(joinForm);
-  enterRoom("/api/join", { code: normalizeCode(data.get("code")), nickname: data.get("nickname") }, joinForm);
+  const code = normalizeCode(data.get("code"));
+  enterRoom("/api/join", {
+    code,
+    nickname: data.get("nickname"),
+    realName: String(data.get("realName") ?? "").trim(),
+  }, joinForm);
 });
 
 demoOpen.addEventListener("click", () => {
@@ -891,7 +924,7 @@ sessionRoot.addEventListener("submit", (event) => {
   }
   if (questionId) values.questionId = questionId;
   if (threadId) values.threadId = threadId;
-  if (action === "select" && !values.threadId) values.threadId = null;
+  if (action === "select" && !values.playerId) values.playerId = null;
   const keys = action === "recommend" ? [] : [...form.querySelectorAll("[data-draft]")].map((element) => element.dataset.draft);
   performAction(action, values, event.submitter, keys);
 });
@@ -909,6 +942,10 @@ sessionRoot.addEventListener("click", (event) => {
 sessionRoot.addEventListener("input", (event) => {
   const input = event.target;
   if (input.dataset.draft) drafts.set(input.dataset.draft, input.value);
+  if (input.dataset.draft === "manitto-guess") {
+    manittoGuess = input.value;
+    saveRoomView();
+  }
 });
 
 sessionRoot.addEventListener("change", (event) => {
@@ -940,6 +977,10 @@ document.addEventListener("click", (event) => {
   const link = event.target.closest("[data-nav]");
   if (!link) return;
   event.preventDefault();
+  if (link.dataset.nav === "home") {
+    returnToLanding();
+    return;
+  }
   showLandingSection(link.dataset.nav);
 });
 
@@ -963,7 +1004,9 @@ document.addEventListener("visibilitychange", () => {
 });
 
 const joinCode = normalizeCode(new URLSearchParams(location.search).get("code") ?? "");
-if (joinCode) joinForm.elements.code.value = joinCode;
+if (joinCode) {
+  joinForm.elements.code.value = joinCode;
+}
 if (token) {
   refresh().then(() => {
     if (joinCode && !room) showLandingSection("join", false);

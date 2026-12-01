@@ -63,7 +63,6 @@ ALIAS_PREFIXES = ("파란", "노란", "보라", "초록", "분홍")
 ROOM_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 MAX_PLAYERS = 60
 MAX_QUESTIONS = 2
-MAX_MESSAGES = 7  # 첫인상 한 통과 답장 세 번 왕복
 HOST_ACTIONS = ("start", "close", "reveal", "extend", "recommend", "end")
 DEMO_DURATION = 10
 DEMO_RESULT_GRACE_MS = 20 * 60_000
@@ -101,6 +100,7 @@ class GameError(Exception):
 class Player:
     id: str
     nickname: str
+    real_name: str = ""
 
     def view(self):
         return {"id": self.id, "nickname": self.nickname}
@@ -123,6 +123,11 @@ class Conversation:
     recipient: str
     alias: str
     messages: list[str]
+    message_senders: list[str] = field(default_factory=list)
+
+    def __post_init__(self):
+        if not self.message_senders:
+            self.message_senders = [self.sender] * len(self.messages)
 
     def includes(self, player):
         return player == self.sender or player == self.recipient
@@ -131,8 +136,7 @@ class Conversation:
         return self.recipient if player == self.sender else self.sender
 
     def can_reply(self, player):
-        next_player = self.recipient if len(self.messages) % 2 else self.sender
-        return player == next_player and len(self.messages) < MAX_MESSAGES
+        return self.includes(player)
 
     def is_eligible(self):
         return len(self.messages) > 1
@@ -224,8 +228,9 @@ class Game:
             mode = read_mode(body.get("mode"))
             duration = read_minutes(body.get("duration"), 180)
             nickname = read_text(body.get("nickname", "방장"), "닉네임", 16)
+            real_name = read_text(body.get("realName"), "실명", 32) if mode == "love" else None
             room = self._new_room(title, mode, duration)
-            host = self._add_player(room, nickname)
+            host = self._add_player(room, nickname, real_name)
             room.host_player = host.id
             self._rooms[room.code] = room
             return self._add_session(room, host.id)
@@ -251,18 +256,27 @@ class Game:
     def join(self, body):
         with self._lock:
             code = read_text(body.get("code"), "입장 코드", 6).upper()
-            nickname = read_text(body.get("nickname"), "닉네임", 16)
             room = self._rooms.get(code)
             if room is None or room.demo_player is not None:
                 raise GameError("입장 코드에 해당하는 방을 찾을 수 없어요.", 404)
             if room.phase != "lobby":
                 raise GameError("이미 시작한 방이에요.", 409)
+            nickname = read_text(body.get("nickname"), "닉네임", 16)
+            real_name = read_text(body.get("realName"), "실명", 32)
             if any(player.nickname.casefold() == nickname.casefold() for player in room.players.values()):
                 raise GameError("이 방에서 이미 사용 중인 닉네임이에요.", 409)
             if len(room.players) >= MAX_PLAYERS:
                 raise GameError(f"이 방에는 {MAX_PLAYERS}명까지 입장할 수 있어요.", 409)
-            player = self._add_player(room, nickname)
+            player = self._add_player(room, nickname, real_name)
             return self._add_session(room, player.id)
+
+    def room_info(self, body):
+        with self._lock:
+            code = read_text(body.get("code"), "입장 코드", 6).upper()
+            room = self._rooms.get(code)
+            if room is None or room.demo_player is not None:
+                raise GameError("입장 코드에 해당하는 방을 찾을 수 없어요.", 404)
+            return {"mode": room.mode}
 
     def state(self, token):
         with self._lock:
@@ -282,7 +296,10 @@ class Game:
             if room.demo_player is not None:
                 state["demo"] = True
             if is_host or room.phase == "lobby" or room.mode == "love":
-                state["participants"] = [member.view() for member in room.players.values()]
+                state["participants"] = [
+                    {**member.view(), **({"realName": member.real_name} if room.mode == "love" else {})}
+                    for member in room.players.values()
+                ]
             if is_host:
                 state["progress"] = {"participantCount": len(room.players)}
                 if room.mode == "manitto":
@@ -338,8 +355,8 @@ class Game:
         return Room(code, title, mode, duration)
 
     @staticmethod
-    def _add_player(room, nickname):
-        player = Player(secrets.token_hex(8), nickname)
+    def _add_player(room, nickname, real_name=None):
+        player = Player(secrets.token_hex(8), nickname, real_name or nickname)
         room.players[player.id] = player
         return player
 
@@ -478,10 +495,12 @@ class Game:
             is_sender = player == thread.sender
             threads.append({
                 "id": thread.id,
-                "label": room.players[thread.recipient].nickname if is_sender else thread.alias,
+                "label": room.players[thread.other(player)].real_name if is_sender else room.players[thread.other(player)].nickname,
+                "messageLabel": room.players[thread.other(player)].nickname,
+                "selectionName": room.players[thread.other(player)].real_name if thread.is_eligible() else None,
                 "role": "sender" if is_sender else "receiver",
                 "messages": [
-                    {"text": message, "mine": (index % 2 == 0) == is_sender}
+                    {"text": message, "mine": thread.message_senders[index] == player}
                     for index, message in enumerate(thread.messages)
                 ],
                 "canReply": room.phase == "active" and thread.can_reply(player),
@@ -490,21 +509,49 @@ class Game:
         selected = room.selections.get(player)
         match = None
         if room.phase == "revealed" and selected:
-            other = room.threads[selected].other(player)
-            other_selection = room.selections.get(other)
-            if other_selection and room.threads[other_selection].other(other) == player:
-                match = {"nickname": room.players[other].nickname}
-        return {"sent": player in room.impressions, "threads": threads, "selected": selected, "match": match}
+            other = selected
+            if room.selections.get(other) == player:
+                match = {
+                    "realName": room.players[other].real_name,
+                    "nickname": room.players[other].nickname,
+                }
+        candidates = [
+            {"id": member.id, "realName": member.real_name}
+            for member in room.players.values()
+            if member.id != player
+        ]
+        return {
+            "sent": player in room.impressions,
+            "threads": threads,
+            "selected": selected,
+            "match": match,
+            "selectionCandidates": candidates,
+            "impressionCandidates": [
+                {"id": candidate["id"], "nickname": room.players[candidate["id"]].nickname, "realName": candidate["realName"]}
+                for candidate in candidates
+            ],
+        }
 
     def _love_action(self, room, player, action, body):
         if action == "impression":
             self._send_impression(room, player, body)
             return
-        if action == "select" and "threadId" in body and body["threadId"] is None:
-            room.selections.pop(player, None)
-            return
         if action not in ("reply", "select"):
             raise GameError("이 활동에서 이용할 수 없는 기능이에요.", 403)
+        if action == "select":
+            if ("playerId" in body and body["playerId"] is None) or ("threadId" in body and body["threadId"] is None):
+                room.selections.pop(player, None)
+                return
+            target = body.get("playerId")
+            if target is None and isinstance(body.get("threadId"), str):
+                legacy_thread = room.threads.get(body["threadId"])
+                if legacy_thread is None or not legacy_thread.includes(player):
+                    raise GameError("내 대화 목록에서 쪽지를 찾을 수 없어요.", 404)
+                target = legacy_thread.other(player)
+            if not isinstance(target, str) or target == player or target not in room.players:
+                raise GameError("최종 선택 상대를 선택해 주세요.", 404)
+            room.selections[player] = target
+            return
         thread_id = body.get("threadId")
         thread = room.threads.get(thread_id) if isinstance(thread_id, str) else None
         if thread is None or not thread.includes(player):
@@ -513,10 +560,7 @@ class Game:
             if not thread.can_reply(player):
                 raise GameError("지금은 답장을 보낼 수 없어요.", 409)
             thread.messages.append(read_text(body.get("text"), "답장", 280))
-        else:
-            if not thread.is_eligible():
-                raise GameError("답장을 주고받은 대화를 선택해 주세요.", 409)
-            room.selections[player] = thread_id
+            thread.message_senders.append(player)
 
     def _send_impression(self, room, player, body):
         if player in room.impressions:

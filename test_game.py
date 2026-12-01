@@ -64,6 +64,8 @@ class 놀자게임검증(unittest.TestCase):
         body = {"title": "구름섬 모임", "mode": mode, "duration": duration}
         if nickname is not None:
             body["nickname"] = nickname
+        if mode == "love":
+            body["realName"] = f"{nickname or '방장'} 실명"
         return self.api(
             "/api/rooms",
             body=body,
@@ -74,7 +76,7 @@ class 놀자게임검증(unittest.TestCase):
         return self.api("/api/demo", body={"mode": mode}, status=(200, 201))
 
     def join(self, code, nickname):
-        return self.api("/api/join", body={"code": code, "nickname": nickname}, status=(200, 201))
+        return self.api("/api/join", body={"code": code, "nickname": nickname, "realName": f"{nickname} 실명"}, status=(200, 201))
 
     def room(self, mode, nicknames, duration=10, *, host_nickname=None):
         room = self.create(mode, duration, nickname=host_nickname)
@@ -99,7 +101,12 @@ class 놀자게임검증(unittest.TestCase):
         )
         self.action(host, "start", status=409)
         self.action(host, "leave", status=403)
-        self.api("/api/join", body={"code": room["code"], "nickname": "방장"}, status=409)
+        self.api("/api/join", body={"code": room["code"], "nickname": "방장"}, status=400)
+        self.api(
+            "/api/join",
+            body={"code": room["code"], "nickname": "방장", "realName": "중복 방장"},
+            status=409,
+        )
 
         first = self.join(room["code"], "솜구름")
         second = self.join(room["code"], "별푸딩")
@@ -115,7 +122,9 @@ class 놀자게임검증(unittest.TestCase):
         self.action(first["token"], "start", status=403)
         self.action(host, "start")
         self.api(
-            "/api/join", body={"code": room["code"], "nickname": "달씨앗"}, status=(400, 403, 409)
+            "/api/join",
+            body={"code": room["code"], "nickname": "달씨앗", "realName": "달씨앗 실명"},
+            status=(400, 403, 409),
         )
         for action in ("close", "reveal", "end"):
             self.action(first["token"], action, status=403)
@@ -214,7 +223,7 @@ class 놀자게임검증(unittest.TestCase):
         self.assertEqual(len(received), 2)
         aliases = {thread["label"] for thread in received.values()}
         self.assertEqual(len(aliases), 2)
-        self.assertTrue(aliases.isdisjoint(players))
+        self.assertEqual(aliases, {self.state(first)["me"]["nickname"], self.state(third)["me"]["nickname"]})
         for thread in received.values():
             self.assertFalse(thread["eligible"])
             self.assertFalse(thread["messages"][0]["mine"])
@@ -356,7 +365,7 @@ class 놀자게임검증(unittest.TestCase):
         inbox = [thread for thread in current["love"]["threads"] if thread["role"] == "receiver"]
         self.assertEqual(len(inbox), len(bots))
         self.assertEqual(len({thread["label"] for thread in inbox}), len(bots))
-        self.assertTrue({thread["label"] for thread in inbox}.isdisjoint(person["nickname"] for person in bots))
+        self.assertEqual({thread["label"] for thread in inbox}, {person["nickname"] for person in bots})
 
         conversation_id = inbox[0]["id"]
         self.action(player, "select", threadId=conversation_id, status=(400, 403, 409))
