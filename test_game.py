@@ -64,8 +64,7 @@ class 놀자게임검증(unittest.TestCase):
         body = {"title": "구름섬 모임", "mode": mode, "duration": duration}
         if nickname is not None:
             body["nickname"] = nickname
-        if mode == "love":
-            body["realName"] = f"{nickname or '방장'} 실명"
+        body["realName"] = f"{nickname or '방장'} 실명"
         return self.api(
             "/api/rooms",
             body=body,

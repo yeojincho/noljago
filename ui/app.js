@@ -206,7 +206,8 @@ function workspace(main, aside = "") {
   const hostLabel = room.role === "host" ? `<span>${isManagementView() ? "방 관리" : "방장으로 참여 중"}</span>` : "";
   const trial = room.demo ? badge("혼자 체험", "badge-demo") : "";
   const roomCode = room.demo ? "" : `<span>방 코드 <strong>${safe(room.code)}</strong></span>`;
-  const manittoTarget = room.mode === "manitto" ? room.manitto?.target?.nickname : "";
+  const target = room.mode === "manitto" ? room.manitto?.target : null;
+  const manittoTarget = target ? (target.realName ? `${target.nickname} (${target.realName})` : target.nickname) : "";
   const identity = manittoTarget ? `${person} → ${manittoTarget}` : person;
   return `<div class="workspace-top">
     <div class="workspace-heading">
@@ -346,14 +347,16 @@ function missionCard(game) {
   const showMission = missionOpened || room.phase === "revealed";
   const mission = showMission ? `<div class="mission-ticket"><span>비밀 미션</span><strong>${safe(game.mission)}</strong></div>`
     : `<button class="mission-cover" type="button" data-command="mission"><span aria-hidden="true">✦</span>비밀 미션 카드 뒤집기</button>`;
-  return panel("나의 담당 상대", "★", `<div class="stack"><div class="mission-target"><span>내가 챙길 상대</span><strong>${safe(game.target.nickname)}</strong></div>${mission}</div>`);
+  const targetName = game.target.realName ? `${game.target.nickname} (${game.target.realName})` : game.target.nickname;
+  return panel("나의 담당 상대", "★", `<div class="stack"><div class="mission-target"><span>내가 챙길 상대</span><strong>${safe(targetName)}</strong></div>${mission}</div>`);
 }
 
 function notePanel(game, active) {
   const note = game.sentNote ? `<div class="message message-mine"><span>보낸 칭찬 쪽지</span><p>${safe(game.sentNote)}</p></div>`
     : active ? `<form class="stack" data-action="note">${field("praise-note", "칭찬 쪽지", "오늘 기억에 남은 좋은 순간을 적어 보세요.")}${submit("칭찬 쪽지 보내기")}</form>`
     : emptyState("보낸 칭찬 쪽지가 없어요.");
-  return panel("상대에게 쪽지 보내기", "✎", `<div class="stack"><p class="field-hint"><strong>${safe(game.target.nickname)}</strong> 님에게 익명으로 칭찬을 전해요.</p>${note}</div>`);
+  const targetName = game.target.realName ? `${game.target.nickname} (${game.target.realName})` : game.target.nickname;
+  return panel("상대에게 쪽지 보내기", "✎", `<div class="stack"><p class="field-hint"><strong>${safe(targetName)}</strong> 님에게 익명으로 칭찬을 전해요.</p>${note}</div>`);
 }
 
 function questionsPanel(game, active) {
@@ -860,12 +863,12 @@ function normalizeCode(value) {
 }
 
 function setRealNameField(field, required) {
-  field.hidden = !required;
+  field.hidden = false;
   field.querySelector("input").required = required;
 }
 
 function updateCreateRealNameField() {
-  setRealNameField(createRealNameField, createForm.elements.mode.value === "love");
+  setRealNameField(createRealNameField, true);
 }
 
 createForm.querySelectorAll('[name="mode"]').forEach((input) => input.addEventListener("change", updateCreateRealNameField));

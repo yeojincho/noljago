@@ -228,7 +228,7 @@ class Game:
             mode = read_mode(body.get("mode"))
             duration = read_minutes(body.get("duration"), 180)
             nickname = read_text(body.get("nickname", "방장"), "닉네임", 16)
-            real_name = read_text(body.get("realName"), "실명", 32) if mode == "love" else None
+            real_name = read_text(body.get("realName"), "실명", 32)
             room = self._new_room(title, mode, duration)
             host = self._add_player(room, nickname, real_name)
             room.host_player = host.id
@@ -456,7 +456,10 @@ class Game:
                 "note": room.notes.get(guardian),
             }
         return {
-            "target": {"nickname": room.players[target].nickname},
+            "target": {
+                "nickname": room.players[target].nickname,
+                "realName": getattr(room.players[target], "real_name", "") or room.players[target].nickname,
+            },
             "mission": room.missions[player],
             "sentNote": room.notes.get(player),
             "receivedNote": room.notes.get(guardian),
