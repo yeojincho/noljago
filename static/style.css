@@ -454,9 +454,11 @@ fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
   list-style: none;
 }
 .stage-list-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); min-width: 570px; }
+.stage-list > li { display: flex; }
 
 .stage-item {
   display: flex;
+  flex: 1;
   width: 100%;
   align-items: center;
   gap: 8px;

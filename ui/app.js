@@ -991,11 +991,8 @@ sessionRoot.addEventListener("error", (event) => {
 document.addEventListener("click", (event) => {
   const link = event.target.closest("[data-nav]");
   if (!link) return;
+  if (link.dataset.nav === "home") return;
   event.preventDefault();
-  if (link.dataset.nav === "home") {
-    returnToLanding();
-    return;
-  }
   showLandingSection(link.dataset.nav);
 });
 
